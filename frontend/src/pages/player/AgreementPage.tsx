@@ -4,6 +4,7 @@ interface AgreementPageProps {
   agreement: Agreement;
   copy: UiContent['agreement'];
   accepted: boolean;
+  checkingIdentity?: boolean;
   onAcceptedChange: (accepted: boolean) => void;
   onBack: () => void;
   onContinue: () => void;
@@ -13,6 +14,7 @@ export function AgreementPage({
   agreement,
   copy,
   accepted,
+  checkingIdentity = false,
   onAcceptedChange,
   onBack,
   onContinue,
@@ -76,10 +78,10 @@ export function AgreementPage({
         <button
           className="primary-button"
           type="button"
-          disabled={!accepted}
+          disabled={!accepted || checkingIdentity}
           onClick={onContinue}
         >
-          {copy.continueButton}
+          {checkingIdentity ? '正在检查申请状态…' : copy.continueButton}
           <span aria-hidden="true">→</span>
         </button>
       </div>

@@ -3,7 +3,10 @@ import {
   ApplicationStatus,
   RconAttemptStatus,
 } from '../generated/prisma/enums.js';
-import { getEffectiveRconConfig } from '../config/runtimeConfig.js';
+import {
+  getEffectiveApplicationConfig,
+  getEffectiveRconConfig,
+} from '../config/runtimeConfig.js';
 import { prisma } from '../lib/prisma.js';
 import {
   rconExecutor,
@@ -95,6 +98,62 @@ export function approveApplication(
   );
 }
 
+export function autoWhitelistApplication(
+  applicationId: string,
+  metadata: ReviewMetadata,
+  executor: RconExecutor = rconExecutor,
+) {
+  return runAutomaticWhitelistAttempts(applicationId, metadata, executor);
+}
+
+async function runAutomaticWhitelistAttempts(
+  applicationId: string,
+  metadata: ReviewMetadata,
+  executor: RconExecutor,
+) {
+  const config = getEffectiveApplicationConfig();
+  let requiredStatus: ApplicationStatus = ApplicationStatus.PENDING_REVIEW;
+  let action: AdminAction = AdminAction.APPROVE_APPLICATION;
+
+  for (let attempt = 1; attempt <= config.autoWhitelistMaxAttempts; attempt += 1) {
+    try {
+      return await executeWhitelistReview(
+        applicationId,
+        null,
+        requiredStatus,
+        action,
+        metadata,
+        executor,
+        false,
+      );
+    } catch (error) {
+      if (
+        !(error instanceof ReviewOperationError) ||
+        error.code !== 'RCON_EXECUTION_FAILED'
+      ) {
+        throw error;
+      }
+
+      if (attempt >= config.autoWhitelistMaxAttempts) {
+        throw error;
+      }
+
+      await wait(config.autoWhitelistRetryDelaySeconds * 1_000);
+      requiredStatus = ApplicationStatus.RCON_FAILED;
+      action = AdminAction.RETRY_RCON;
+    }
+  }
+
+  throw new ReviewOperationError(
+    'RCON_EXECUTION_FAILED',
+    'RCON 执行失败，申请已标记为等待重试',
+  );
+}
+
+function wait(milliseconds: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+}
+
 export function retryApplicationRcon(
   applicationId: string,
   adminId: string,
@@ -113,13 +172,18 @@ export function retryApplicationRcon(
 
 async function executeWhitelistReview(
   applicationId: string,
-  adminId: string,
+  adminId: string | null,
   requiredStatus: ApplicationStatus,
   successAction: AdminAction,
   metadata: ReviewMetadata,
   executor: RconExecutor,
+  requireRconConfigured = true,
 ) {
-  if (executor === rconExecutor && !getEffectiveRconConfig().enabled) {
+  if (
+    requireRconConfigured &&
+    executor === rconExecutor &&
+    !getEffectiveRconConfig().enabled
+  ) {
     throw new ReviewOperationError(
       'RCON_NOT_CONFIGURED',
       'RCON 尚未在后端启用或配置',
@@ -203,6 +267,7 @@ async function executeWhitelistReview(
           action: successAction,
           targetApplicationId: applicationId,
           detail: {
+            source: adminId ? 'admin_review' : 'auto_whitelist',
             command: result.command,
             response: result.response,
           },
@@ -240,7 +305,10 @@ async function executeWhitelistReview(
           adminId,
           action: AdminAction.RCON_FAILED,
           targetApplicationId: applicationId,
-          detail: { error: message },
+          detail: {
+            source: adminId ? 'admin_review' : 'auto_whitelist',
+            error: message,
+          },
           ipAddress: metadata.ipAddress,
         },
       }),

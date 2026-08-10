@@ -933,7 +933,9 @@ function ApplicationDrawer({
                   errorMessage={attempt.errorMessage}
                   response={attempt.response}
                 />
-                <small>操作管理员：{attempt.admin.username}</small>
+                <small>
+                  操作管理员：{attempt.admin?.username ?? '系统自动'}
+                </small>
               </article>
             ))}
           </section>

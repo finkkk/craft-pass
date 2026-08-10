@@ -78,8 +78,7 @@ export const defaultUiContent = {
     applicationIdLabel: '申请编号',
     pendingStatus: '等待管理员审核',
     failedStatus: '答题未通过',
-    notice:
-      '请妥善保存申请编号，无需重复提交。审核期间可留意管理员的 QQ 消息。',
+    notice: '审核期间可留意管理员的 QQ 消息。',
     retryButton: '重新阅读服务器规则',
   },
 } as const;

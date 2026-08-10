@@ -153,6 +153,9 @@ export interface AdminSettings {
   };
   application: {
     submissionsEnabled: boolean;
+    manualReviewEnabled: boolean;
+    autoWhitelistMaxAttempts: number;
+    autoWhitelistRetryDelaySeconds: number;
     quizFailCooldownMinutes: number;
     rateLimitWindowMinutes: number;
     maxSubmissionsPerIp: number;
@@ -205,6 +208,6 @@ export interface AdminApplicationDetail extends AdminApplicationRow {
     errorMessage: string | null;
     startedAt: string;
     finishedAt: string | null;
-    admin: { username: string };
+    admin: { username: string } | null;
   }>;
 }

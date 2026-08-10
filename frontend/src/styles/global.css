@@ -984,6 +984,14 @@ button:disabled {
   border-bottom: 1px solid var(--line);
 }
 
+.result-details > .result-status-cell {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+}
+
 .result-details dt {
   margin-bottom: 5px;
   color: #858c86;
@@ -994,6 +1002,16 @@ button:disabled {
   margin: 0;
   font-size: 0.8rem;
   font-weight: 700;
+}
+
+.result-status-value {
+  color: var(--green);
+  text-align: right;
+}
+
+.result-status-value.quiz_failed,
+.result-status-value.rcon_failed {
+  color: var(--red);
 }
 
 .application-id {
@@ -1369,6 +1387,15 @@ button:disabled {
 
   .result-details {
     grid-template-columns: 1fr;
+  }
+
+  .result-details > .result-status-cell {
+    display: block;
+  }
+
+  .result-status-value {
+    margin-top: 6px !important;
+    text-align: left;
   }
 
   .site-footer {

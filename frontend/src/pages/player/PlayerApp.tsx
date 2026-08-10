@@ -42,6 +42,7 @@ export function PlayerApp({ site }: { site: PublicSiteConfig }) {
   const [result, setResult] = useState<ApplicationResult | null>(null);
   const [loadingConfig, setLoadingConfig] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [checkingBeforeQuiz, setCheckingBeforeQuiz] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [progressOpen, setProgressOpen] = useState(false);
 
@@ -104,14 +105,22 @@ export function PlayerApp({ site }: { site: PublicSiteConfig }) {
     }
   }
 
-  function continueToQuiz() {
+  async function continueToQuiz() {
     if (!quiz || !agreement) {
       setErrorMessage('题目尚未加载完成，请稍后再试。');
       return;
     }
 
+    setCheckingBeforeQuiz(true);
     setErrorMessage(null);
-    setStep('quiz');
+    try {
+      await checkApplicationIdentity(identity.qqNumber, identity.minecraftId);
+      setStep('quiz');
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error));
+    } finally {
+      setCheckingBeforeQuiz(false);
+    }
   }
 
   async function handleSubmit(finalAnswers: Record<string, string>) {
@@ -202,6 +211,7 @@ export function PlayerApp({ site }: { site: PublicSiteConfig }) {
             agreement={agreement}
             copy={ui.agreement}
             accepted={agreementAccepted}
+            checkingIdentity={checkingBeforeQuiz}
             onAcceptedChange={setAgreementAccepted}
             onBack={() => setStep('identity')}
             onContinue={continueToQuiz}

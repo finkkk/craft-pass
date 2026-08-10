@@ -121,14 +121,14 @@ model AdminLog {
 model RconAttempt {
   id            String            @id @default(cuid())
   applicationId String            @map("application_id")
-  adminId       String            @map("admin_id")
+  adminId       String?           @map("admin_id")
   status        RconAttemptStatus @default(PENDING)
   response      String?
   errorMessage  String?           @map("error_message")
   startedAt     DateTime          @default(now()) @map("started_at")
   finishedAt    DateTime?         @map("finished_at")
   application   Application       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
-  admin         Admin             @relation(fields: [adminId], references: [id], onDelete: Restrict)
+  admin         Admin?            @relation(fields: [adminId], references: [id], onDelete: SetNull)
 
   @@index([applicationId, startedAt])
   @@index([status, startedAt])

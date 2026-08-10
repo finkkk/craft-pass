@@ -46,6 +46,9 @@ export interface RuntimeRconConfig {
 
 export interface RuntimeApplicationConfig {
   submissionsEnabled: boolean;
+  manualReviewEnabled: boolean;
+  autoWhitelistMaxAttempts: number;
+  autoWhitelistRetryDelaySeconds: number;
   quizFailCooldownMinutes: number;
   rateLimitWindowMinutes: number;
   maxSubmissionsPerIp: number;
@@ -59,6 +62,9 @@ export interface RuntimeServerConfig {
 
 export const defaultApplicationConfig: RuntimeApplicationConfig = {
   submissionsEnabled: true,
+  manualReviewEnabled: true,
+  autoWhitelistMaxAttempts: 3,
+  autoWhitelistRetryDelaySeconds: 1,
   quizFailCooldownMinutes: 0,
   rateLimitWindowMinutes: 15,
   maxSubmissionsPerIp: 50,
@@ -79,6 +85,15 @@ const fallbackRconConfig: RuntimeRconConfig = {
 type StoredRconConfig = Omit<RuntimeRconConfig, 'password'> & {
   encryptedPassword: string;
 };
+
+function normalizeApplicationConfig(
+  application?: Partial<RuntimeApplicationConfig>,
+): RuntimeApplicationConfig {
+  return {
+    ...defaultApplicationConfig,
+    ...application,
+  };
+}
 
 function normalizeRconConfig(
   rcon: Partial<StoredRconConfig> & {
@@ -212,7 +227,7 @@ export function getEffectiveRconConfig(): RuntimeRconConfig {
 export function getEffectiveApplicationConfig(): RuntimeApplicationConfig {
   const storedConfig = readRuntimeConfig();
 
-  return storedConfig?.application ?? defaultApplicationConfig;
+  return normalizeApplicationConfig(storedConfig?.application);
 }
 
 export function getAdminRuntimeConfig() {
@@ -345,7 +360,7 @@ function readRuntimeConfig(): StoredRuntimeConfig | null {
 
   cachedRuntimeConfig = {
     ...parsed,
-    application: parsed.application ?? defaultApplicationConfig,
+    application: normalizeApplicationConfig(parsed.application),
     rcon: normalizeRconConfig(parsed.rcon),
   };
   return cachedRuntimeConfig;

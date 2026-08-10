@@ -8,6 +8,10 @@ import { prisma } from '../lib/prisma.js';
 import type { CreateApplicationBody } from '../schemas/application.js';
 import { gradeQuiz } from './quizService.js';
 import { resolveQuizQuestionIds } from './quizSelectionService.js';
+import {
+  autoWhitelistApplication,
+  ReviewOperationError,
+} from './reviewService.js';
 
 export interface ApplicationRequestMetadata {
   ipAddress?: string;
@@ -45,18 +49,18 @@ export async function createApplication(
   };
 
   try {
-    return await prisma.$transaction(async (transaction) => {
+    const application = await prisma.$transaction(async (transaction) => {
       const conflicts = await transaction.application.findMany({
-      where: {
-        status: { not: ApplicationStatus.QUIZ_FAILED },
-        OR: [{ qqNumber: input.qqNumber }, { minecraftIdNormalized }],
-      },
-      select: {
-        qqNumber: true,
-        minecraftIdNormalized: true,
-      },
-      take: 2,
-    });
+        where: {
+          status: { not: ApplicationStatus.QUIZ_FAILED },
+          OR: [{ qqNumber: input.qqNumber }, { minecraftIdNormalized }],
+        },
+        select: {
+          qqNumber: true,
+          minecraftIdNormalized: true,
+        },
+        take: 2,
+      });
 
       if (conflicts.length > 0) {
         throw buildIdentityConflict(
@@ -92,6 +96,39 @@ export async function createApplication(
         },
       });
     });
+
+    if (
+      quizResult.passed &&
+      !getEffectiveApplicationConfig().manualReviewEnabled
+    ) {
+      try {
+        return await autoWhitelistApplication(application.id, {
+          ipAddress: metadata.ipAddress,
+        });
+      } catch (error) {
+        if (
+          error instanceof ReviewOperationError &&
+          error.code === 'RCON_EXECUTION_FAILED'
+        ) {
+          return prisma.application.findUniqueOrThrow({
+            where: { id: application.id },
+            select: {
+              id: true,
+              minecraftId: true,
+              qqNumber: true,
+              score: true,
+              passedQuiz: true,
+              status: true,
+              createdAt: true,
+            },
+          });
+        }
+
+        throw error;
+      }
+    }
+
+    return application;
   } catch (error) {
     if (
       error &&

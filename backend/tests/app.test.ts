@@ -11,7 +11,10 @@ import {
   retryApplicationRcon,
   ReviewOperationError,
 } from '../src/services/reviewService.js';
-import type { RconExecutor } from '../src/services/rconService.js';
+import {
+  rconExecutor,
+  type RconExecutor,
+} from '../src/services/rconService.js';
 import { shouldSkipGlobalRateLimit } from '../src/middleware/security.js';
 import { parseTrustProxySetting } from '../src/config/env.js';
 import { getAdminSessionCookieOptions } from '../src/config/adminSession.js';
@@ -738,6 +741,123 @@ test('系统配置可以控制申请入口和 IP 提交频率', async () => {
         id: { in: createdApplicationIds.filter(Boolean) },
       },
     });
+  }
+});
+
+test('关闭人工审核后，答题达标会自动执行白名单', async () => {
+  const headers = {
+    Cookie: adminCookie,
+    'Content-Type': 'application/json',
+  };
+  const settingsResponse = await fetch(`${baseUrl}/api/admin/settings`, {
+    headers,
+  });
+  const originalSettings = await settingsResponse.json();
+  const originalAddToWhitelist = rconExecutor.addToWhitelist;
+  let whitelistAttempts = 0;
+  let createdApplicationId = '';
+
+  rconExecutor.addToWhitelist = async (minecraftId) => {
+    whitelistAttempts += 1;
+    if (whitelistAttempts < 3) {
+      throw new Error('temporary RCON failure');
+    }
+
+    return {
+      command: `whitelist add ${minecraftId}`,
+      response: `Added ${minecraftId}`,
+      reloadResponse: undefined,
+    };
+  };
+
+  try {
+    const updateResponse = await fetch(`${baseUrl}/api/admin/settings`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        site: originalSettings.site,
+        application: {
+          ...originalSettings.application,
+          manualReviewEnabled: false,
+          autoWhitelistMaxAttempts: 3,
+          autoWhitelistRetryDelaySeconds: 0,
+        },
+        rcon: {
+          enabled: originalSettings.rcon.enabled,
+          host: originalSettings.rcon.host,
+          port: originalSettings.rcon.port,
+          password: '',
+          timeoutMs: originalSettings.rcon.timeoutMs,
+          whitelistAddCommand: originalSettings.rcon.whitelistAddCommand,
+          whitelistReloadCommand:
+            originalSettings.rcon.whitelistReloadCommand,
+          customCommandsEnabled:
+            originalSettings.rcon.customCommandsEnabled,
+          blockedCommands: originalSettings.rcon.blockedCommands,
+        },
+      }),
+    });
+    assert.equal(updateResponse.status, 200);
+
+    const response = await postApplication(
+      buildValidApplicationPayload('AutoWhitePlayer'),
+    );
+    const body = await response.json();
+    createdApplicationId = body.applicationId;
+
+    assert.equal(response.status, 201, JSON.stringify(body));
+    assert.equal(body.status, 'whitelisted');
+    assert.equal(body.passed, true);
+    assert.equal(whitelistAttempts, 3);
+
+    const storedApplication = await prisma.application.findUniqueOrThrow({
+      where: { id: body.applicationId },
+      include: { rconAttempts: true },
+    });
+    assert.equal(storedApplication.status, ApplicationStatus.WHITELISTED);
+    assert.equal(storedApplication.reviewerId, null);
+    assert.equal(storedApplication.rconAttempts.length, 3);
+    assert.ok(
+      storedApplication.rconAttempts.every((attempt) => attempt.adminId === null),
+    );
+    assert.equal(
+      storedApplication.rconAttempts.filter((attempt) => attempt.status === 'SUCCEEDED')
+        .length,
+      1,
+    );
+    assert.equal(
+      storedApplication.rconAttempts.filter((attempt) => attempt.status === 'FAILED')
+        .length,
+      2,
+    );
+  } finally {
+    rconExecutor.addToWhitelist = originalAddToWhitelist;
+    await fetch(`${baseUrl}/api/admin/settings`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        site: originalSettings.site,
+        application: originalSettings.application,
+        rcon: {
+          enabled: originalSettings.rcon.enabled,
+          host: originalSettings.rcon.host,
+          port: originalSettings.rcon.port,
+          password: '',
+          timeoutMs: originalSettings.rcon.timeoutMs,
+          whitelistAddCommand: originalSettings.rcon.whitelistAddCommand,
+          whitelistReloadCommand:
+            originalSettings.rcon.whitelistReloadCommand,
+          customCommandsEnabled:
+            originalSettings.rcon.customCommandsEnabled,
+          blockedCommands: originalSettings.rcon.blockedCommands,
+        },
+      }),
+    });
+    if (createdApplicationId) {
+      await prisma.application.delete({
+        where: { id: createdApplicationId },
+      });
+    }
   }
 });
 

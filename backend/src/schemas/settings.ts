@@ -14,6 +14,9 @@ export const updateSettingsSchema = z
       .optional(),
     application: z.object({
       submissionsEnabled: z.boolean(),
+      manualReviewEnabled: z.boolean().default(true),
+      autoWhitelistMaxAttempts: z.number().int().min(1).max(10).default(3),
+      autoWhitelistRetryDelaySeconds: z.number().int().min(0).max(60).default(1),
       quizFailCooldownMinutes: z.number().int().min(0).max(10_080),
       rateLimitWindowMinutes: z.number().int().min(1).max(1_440),
       maxSubmissionsPerIp: z.number().int().min(1).max(500),

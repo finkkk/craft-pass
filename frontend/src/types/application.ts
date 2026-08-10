@@ -120,7 +120,7 @@ export interface ApplicationResult {
   applicationId: string;
   minecraftId: string;
   qqNumber: string;
-  status: 'quiz_failed' | 'pending_review';
+  status: 'quiz_failed' | 'pending_review' | 'whitelisted' | 'rcon_failed';
   score: number;
   passed: boolean;
   submittedAt: string;

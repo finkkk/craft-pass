@@ -192,6 +192,22 @@ export function AdminSettingsPage() {
                 detail="通过答题后 QQ 与 Minecraft ID 唯一；答题失败可重考"
               />
               <StatusCard
+                label="审核方式"
+                value={
+                  settings.application.manualReviewEnabled
+                    ? '人工审核'
+                    : '自动过白'
+                }
+                tone={
+                  settings.application.manualReviewEnabled ? '' : 'green'
+                }
+                detail={
+                  settings.application.manualReviewEnabled
+                    ? '达标后进入待审核'
+                    : '达标后直接执行白名单命令'
+                }
+              />
+              <StatusCard
                 label="HTTP 服务"
                 value={`:${settings.server.activePort}`}
                 tone={settings.server.restartRequired ? 'red' : 'green'}
@@ -314,6 +330,60 @@ export function AdminSettingsPage() {
                       关闭后玩家仍可浏览规则和题目，但无法提交新申请
                     </p>
                   </label>
+
+                  <label className="setup-toggle">
+                    <input
+                      type="checkbox"
+                      checked={settings.application.manualReviewEnabled}
+                      onChange={(event) =>
+                        updateApplication({
+                          manualReviewEnabled: event.target.checked,
+                        })
+                      }
+                    />
+                    <span />
+                    <p>
+                      <strong>需要人工手动审核</strong>
+                      开启后答题达标进入待审核；关闭后答题达标会自动执行白名单命令
+                    </p>
+                  </label>
+
+                  <div className="settings-fields rate-limit-grid">
+                    <SettingsField
+                      label="自动过白最大尝试次数"
+                      help="自动过白失败后会继续尝试，最终失败的申请可在后台手动重试"
+                    >
+                      <input
+                        type="number"
+                        min={1}
+                        max={10}
+                        value={settings.application.autoWhitelistMaxAttempts}
+                        onChange={(event) =>
+                          updateApplication({
+                            autoWhitelistMaxAttempts: Number(event.target.value),
+                          })
+                        }
+                        required
+                      />
+                    </SettingsField>
+                    <SettingsField
+                      label="自动过白重试间隔（秒）"
+                      help="每次自动尝试失败后的等待时间，设置为 0 可立即重试"
+                    >
+                      <input
+                        type="number"
+                        min={0}
+                        max={60}
+                        value={settings.application.autoWhitelistRetryDelaySeconds}
+                        onChange={(event) =>
+                          updateApplication({
+                            autoWhitelistRetryDelaySeconds: Number(event.target.value),
+                          })
+                        }
+                        required
+                      />
+                    </SettingsField>
+                  </div>
 
                   <div className="settings-fields rate-limit-grid">
                     <SettingsField

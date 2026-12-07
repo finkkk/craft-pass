@@ -11,6 +11,8 @@ import type {
   ApplicationStatus,
   ApplicationListStatus,
   RconCommandResult,
+  RconSchedule,
+  RconShortcut,
   RconStatus,
   ReviewActionResult,
   UpdateAdminSettings,
@@ -129,6 +131,41 @@ export function executeRconCommand(command: string) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ command }),
   });
+}
+
+export function getRconShortcuts() {
+  return adminRequest<RconShortcut[]>('/api/admin/rcon/shortcuts');
+}
+
+export function saveRconShortcut(input: Omit<RconShortcut, 'id'>, id?: string) {
+  const path = id ? `/api/admin/rcon/shortcuts/${id}` : '/api/admin/rcon/shortcuts';
+  return adminRequest<RconShortcut | void>(path, {
+    method: id ? 'PUT' : 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteRconShortcut(id: string) {
+  return adminRequest<void>(`/api/admin/rcon/shortcuts/${id}`, { method: 'DELETE' });
+}
+
+export function getRconSchedules() {
+  return adminRequest<RconSchedule[]>('/api/admin/rcon/schedules', {
+    signal: AbortSignal.timeout(4_000),
+  });
+}
+
+export function createRconSchedule(input: { command: string; runAt: string; daily: boolean }) {
+  return adminRequest<RconSchedule>('/api/admin/rcon/schedules', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteRconSchedule(id: string) {
+  return adminRequest<void>(`/api/admin/rcon/schedules/${id}`, { method: 'DELETE' });
 }
 
 export function getAdminSettings() {

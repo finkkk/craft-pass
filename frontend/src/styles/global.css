@@ -2190,8 +2190,223 @@ button:disabled {
   display: grid;
   grid-template-columns: minmax(280px, 0.75fr) minmax(0, 1.25fr);
   gap: 18px;
-  align-items: start;
   margin-bottom: 18px;
+}
+
+.rcon-console-grid > .content-panel {
+  min-width: 0;
+}
+
+.rcon-shortcuts {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #e4e6e1;
+}
+
+.rcon-shortcuts > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.rcon-shortcuts h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.88rem;
+}
+
+.rcon-shortcuts > header .secondary-button,
+.rcon-shortcut-list button {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 0.7rem;
+}
+
+.rcon-shortcuts .secondary-button:disabled {
+  color: #838b83;
+  border-color: #e0e2dd;
+  background: transparent;
+}
+
+.rcon-task-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rcon-shortcut-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+}
+
+.rcon-tool-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #e0e2dd;
+  background: #f8f8f4;
+}
+
+.rcon-shortcut-list > li {
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.rcon-shortcut-list .rcon-tool-details {
+  flex-basis: 100px;
+}
+
+.rcon-shortcut-list code {
+  color: #566159;
+}
+
+.rcon-tool-details {
+  display: grid;
+  flex: 1 1 180px;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+
+.rcon-tool-details span,
+.rcon-note {
+  color: #566159;
+  font-size: 0.72rem;
+}
+
+.rcon-tool-details pre {
+  max-height: 10rem;
+  margin: 4px 0 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid #e0e2dd;
+  background: #fff;
+  white-space: pre-wrap;
+}
+
+.rcon-tool-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rcon-tool-form,
+.rcon-schedule-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  align-items: end;
+  gap: 12px;
+}
+
+.rcon-tool-form {
+  margin-top: 16px;
+}
+
+.rcon-schedule-form {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 0.85fr) max-content;
+  margin-bottom: 18px;
+}
+
+.rcon-schedules-panel {
+  margin-top: 18px;
+}
+
+.rcon-tool-form .content-field,
+.rcon-schedule-form .content-field {
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+.rcon-schedule-form input,
+.rcon-schedule-form select {
+  min-width: 0;
+  min-height: 46px;
+}
+
+.rcon-repeat-field {
+  position: relative;
+}
+
+.rcon-repeat-field::after {
+  position: absolute;
+  right: 17px;
+  bottom: 20px;
+  width: 7px;
+  height: 7px;
+  color: #566159;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  content: "";
+  pointer-events: none;
+}
+
+.rcon-repeat-field:has(select:disabled)::after {
+  color: #818982;
+}
+
+.rcon-schedule-form select {
+  appearance: none;
+  width: 100%;
+  padding: 10px 38px 10px 12px;
+  color: var(--ink);
+  border: 1px solid #cfd3cc;
+  border-radius: 0;
+  outline: 0;
+  background: #fff;
+  font: inherit;
+  font-size: 0.72rem;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.rcon-schedule-form select:focus-visible {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgb(36 95 59 / 9%);
+}
+
+.rcon-command-panel input:disabled,
+.rcon-schedule-form :is(input, select):disabled {
+  opacity: 1;
+  color: #717a72;
+  background: #edefeb;
+  cursor: not-allowed;
+}
+
+@media (max-width: 1050px) {
+  .rcon-schedule-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 540px) {
+  .rcon-schedule-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (forced-colors: active) {
+  .rcon-repeat-field::after {
+    content: none;
+  }
+
+  .rcon-schedule-form select {
+    appearance: auto;
+    padding-right: 12px;
+  }
+
+  .rcon-schedule-form select:focus-visible {
+    outline: 2px solid Highlight;
+  }
 }
 
 .rcon-status-list {
@@ -2226,15 +2441,13 @@ button:disabled {
   margin-bottom: 0;
 }
 
-.rcon-command-panel input:disabled {
-  color: #8d948f;
-  background: #edefeb;
-  cursor: not-allowed;
-}
-
 .rcon-result-panel > header > span {
   color: #858c86;
   font-size: 0.64rem;
+}
+
+.rcon-result-panel .empty-state {
+  min-height: 80px;
 }
 
 .rcon-command-history {

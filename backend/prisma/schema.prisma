@@ -41,6 +41,36 @@ enum RconAttemptStatus {
   @@map("rcon_attempt_status")
 }
 
+enum RconScheduleStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+  MISSED
+  UNKNOWN
+}
+
+model RconShortcut {
+  id        String   @id @default(cuid())
+  label     String
+  command   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("rcon_shortcuts")
+}
+
+model RconSchedule {
+  id          String              @id @default(cuid())
+  command     String
+  daily       Boolean
+  nextRunAt   DateTime?           @map("next_run_at")
+  lastRunAt   DateTime?           @map("last_run_at")
+  lastStatus  RconScheduleStatus? @map("last_status")
+  lastMessage String?             @map("last_message")
+
+  @@index([nextRunAt])
+  @@map("rcon_schedules")
+}
+
 model Application {
   id                    String            @id @default(cuid())
   qqNumber              String            @map("qq_number")

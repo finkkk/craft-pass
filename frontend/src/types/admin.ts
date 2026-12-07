@@ -101,6 +101,22 @@ export interface RconCommandResult {
   executedAt: string;
 }
 
+export interface RconShortcut {
+  id: string;
+  label: string;
+  command: string;
+}
+
+export interface RconSchedule {
+  id: string;
+  command: string;
+  daily: boolean;
+  nextRunAt: string | null;
+  lastRunAt: string | null;
+  lastStatus: 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'MISSED' | 'UNKNOWN' | null;
+  lastMessage: string | null;
+}
+
 export interface AdminLogoStatus {
   configured: boolean;
   url: string | null;

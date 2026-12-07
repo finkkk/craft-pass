@@ -48,13 +48,6 @@ import {
   retryApplicationRcon,
   ReviewOperationError,
 } from '../../services/reviewService.js';
-import {
-  executeRconCommand,
-  getRconConnectionStatus,
-  RconCommandBlockedError,
-  RconCustomCommandsDisabledError,
-  RconNotConfiguredError,
-} from '../../services/rconService.js';
 import { getAdminStatistics } from '../../services/adminStatisticsService.js';
 import {
   deleteSiteLogo,
@@ -74,18 +67,9 @@ import {
 import { factoryReset } from '../../services/factoryResetService.js';
 import { getVersionStatus } from '../../services/versionCheckService.js';
 
-export const adminRouter = Router();
+import { adminRconRouter } from './rcon.js';
 
-const rconCommandSchema = z
-  .object({
-    command: z
-      .string()
-      .trim()
-      .min(1)
-      .max(300)
-      .refine((command) => !/[\r\n]/.test(command), '命令不能包含换行'),
-  })
-  .strict();
+export const adminRouter = Router();
 
 const factoryResetSchema = z
   .object({
@@ -426,51 +410,7 @@ adminRouter.post('/system/factory-reset', async (request, response) => {
   });
 });
 
-adminRouter.get('/rcon/status', async (_request, response) => {
-  response.json(await getRconConnectionStatus());
-});
-
-adminRouter.post('/rcon/command', async (request, response) => {
-  const result = rconCommandSchema.safeParse(request.body);
-
-  if (!result.success) {
-    throw new HttpError(
-      400,
-      'VALIDATION_ERROR',
-      'RCON 命令格式不正确',
-      z.flattenError(result.error),
-    );
-  }
-
-  try {
-    const output = await executeRconCommand(result.data.command);
-    response.json(output);
-  } catch (error) {
-    if (error instanceof RconCommandBlockedError) {
-      throw new HttpError(403, 'RCON_COMMAND_BLOCKED', error.message, {
-        blockedCommand: error.blockedCommand,
-      });
-    }
-
-    if (error instanceof RconCustomCommandsDisabledError) {
-      throw new HttpError(
-        403,
-        'RCON_CUSTOM_COMMANDS_DISABLED',
-        error.message,
-      );
-    }
-
-    if (error instanceof RconNotConfiguredError) {
-      throw new HttpError(409, 'RCON_NOT_CONFIGURED', error.message);
-    }
-
-    throw new HttpError(
-      503,
-      'RCON_COMMAND_FAILED',
-      error instanceof Error ? error.message : 'RCON 命令执行失败',
-    );
-  }
-});
+adminRouter.use('/rcon', adminRconRouter);
 
 adminRouter.get('/applications', async (request, response) => {
   const rawStatus = request.query.status ?? 'pending_review';

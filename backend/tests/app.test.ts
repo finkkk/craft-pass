@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
 import type { Server } from 'node:http';
 import { after, before, test } from 'node:test';
+import RconModule from 'rcon-srcds';
 import { createApp } from '../src/app.js';
 import { agreement } from '../src/config/agreement.js';
 import { quizQuestions } from '../src/config/quiz.js';
+import {
+  getAdminRuntimeConfig,
+  getEffectiveRconConfig,
+  updateRuntimeConfig,
+} from '../src/config/runtimeConfig.js';
 import { ApplicationStatus } from '../src/generated/prisma/enums.js';
 import { prisma } from '../src/lib/prisma.js';
 import {
@@ -18,6 +24,7 @@ import {
 import { shouldSkipGlobalRateLimit } from '../src/middleware/security.js';
 import { parseTrustProxySetting } from '../src/config/env.js';
 import { getAdminSessionCookieOptions } from '../src/config/adminSession.js';
+import { runDueRconSchedules } from '../src/services/rconScheduleService.js';
 
 let server: Server;
 let baseUrl: string;
@@ -1354,6 +1361,114 @@ test('自定义 RCON 命令会被危险命令黑名单拦截', async () => {
         },
       }),
     });
+  }
+});
+
+test('RCON 常用命令预置两条并支持管理员增删改', async () => {
+  const url = `${baseUrl}/api/admin/rcon/shortcuts`;
+  const headers = { Cookie: adminCookie, 'Content-Type': 'application/json' };
+  assert.equal((await fetch(url)).status, 401);
+  const initial = await (await fetch(url, { headers })).json();
+  assert.deepEqual(initial.map((item: { command: string }) => item.command).sort(), [
+    'list', 'neoforge tps',
+  ]);
+
+  const added = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ label: '保存世界', command: 'save-all' }),
+  });
+  assert.equal(added.status, 201);
+  const { id } = await added.json();
+
+  const updated = await fetch(`${url}/${id}`, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({ label: '立即保存', command: 'save-all flush' }),
+  });
+  assert.equal(updated.status, 204);
+  assert.equal((await prisma.rconShortcut.findUniqueOrThrow({ where: { id } })).command, 'save-all flush');
+  assert.equal((await fetch(`${url}/${id}`, { method: 'DELETE', headers })).status, 204);
+  assert.equal(await prisma.rconShortcut.count(), 2);
+});
+
+test('RCON 定时任务可取消并对到期命令只执行一次', async (context) => {
+  const url = `${baseUrl}/api/admin/rcon/schedules`;
+  const headers = { Cookie: adminCookie, 'Content-Type': 'application/json' };
+  const settings = getAdminRuntimeConfig();
+  const originalRcon = getEffectiveRconConfig();
+  const runtime = {
+    siteName: settings.site.name,
+    siteSubtitle: settings.site.subtitle,
+    application: settings.application,
+    server: settings.server,
+  };
+  const rcon = {
+    ...originalRcon, enabled: true, customCommandsEnabled: true,
+    password: 'test-rcon-password', blockedCommands: ['stop'],
+  };
+  const authenticate = context.mock.method(RconModule.default.prototype, 'authenticate', async () => true);
+  const execute = context.mock.method(RconModule.default.prototype, 'execute', async () => 'RCON test response');
+  const future = new Date(Date.now() + 60_000).toISOString();
+  const create = (command: string, daily = false, runAt = future) => fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ command, runAt, daily }),
+  });
+  updateRuntimeConfig({ ...runtime, rcon });
+  try {
+    assert.equal((await fetch(url)).status, 401);
+    const blocked = await create('stop');
+    assert.equal(blocked.status, 403);
+    assert.equal((await blocked.json()).error.code, 'RCON_COMMAND_BLOCKED');
+    assert.equal((await create('list', false, new Date(0).toISOString())).status, 400);
+
+    const command = await fetch(`${baseUrl}/api/admin/rcon/command`, {
+      method: 'POST', headers, body: JSON.stringify({ command: 'neoforge tps' }),
+    });
+    assert.equal((await command.json()).response, 'RCON test response');
+
+    const added = await create('list', true);
+    assert.equal(added.status, 201);
+    const daily = await added.json();
+    const { id: canceledId } = await (await create('save-all')).json();
+    assert.equal((await fetch(`${url}/${canceledId}`, { method: 'DELETE', headers })).status, 204);
+
+    const dueAt = new Date(Date.now() - 1_000);
+    await prisma.rconSchedule.update({
+      where: { id: daily.id },
+      data: { nextRunAt: dueAt },
+    });
+    await prisma.rconSchedule.create({
+      data: { command: 'list', daily: false, nextRunAt: new Date(Date.now() - 90_000) },
+    });
+    await Promise.all([runDueRconSchedules(), runDueRconSchedules()]);
+
+    const schedules = await (await fetch(url, { headers })).json();
+    assert.equal(schedules.length, 2);
+    assert.equal(schedules[0].id, daily.id);
+    assert.equal(schedules[0].nextRunAt, new Date(dueAt.getTime() + 86_400_000).toISOString());
+    assert.equal(schedules[0].lastStatus, 'SUCCEEDED');
+    assert.equal(schedules[0].lastMessage, 'RCON test response');
+    assert.equal(schedules[1].lastStatus, 'MISSED');
+    assert.equal(schedules[1].nextRunAt, null);
+
+    const oneTime = await (await create('list')).json();
+    updateRuntimeConfig({ ...runtime, rcon: { ...rcon, blockedCommands: ['list'] } });
+    await prisma.rconSchedule.update({
+      where: { id: oneTime.id },
+      data: { nextRunAt: dueAt },
+    });
+    await runDueRconSchedules();
+    const failed = await prisma.rconSchedule.findUniqueOrThrow({ where: { id: oneTime.id } });
+    assert.equal(failed.lastStatus, 'FAILED');
+    assert.match(failed.lastMessage ?? '', /黑名单/);
+    assert.equal(failed.nextRunAt, null);
+    assert.equal(authenticate.mock.callCount(), 2);
+    assert.deepEqual(execute.mock.calls.map((call) => call.arguments[0]), ['neoforge tps', 'list']);
+  } finally {
+    updateRuntimeConfig({ ...runtime, rcon: originalRcon });
+    await prisma.rconSchedule.deleteMany();
   }
 });
 

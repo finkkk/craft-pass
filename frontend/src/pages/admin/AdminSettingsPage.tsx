@@ -564,7 +564,7 @@ export function AdminSettingsPage() {
                     <span />
                     <p>
                       <strong>允许后台发送自定义 RCON 命令</strong>
-                      关闭后 RCON 控制台只显示状态，不允许输入命令
+                      关闭后手动命令、常用命令和定时任务均无法执行
                     </p>
                   </label>
 
@@ -610,7 +610,7 @@ export function AdminSettingsPage() {
               <div>
                 <p>
                   该操作会删除申请记录、管理员账号、会话、操作日志、RCON
-                  记录、运行配置、题库配置和自定义 Logo。完成后会跳转到部署页。
+                  记录、定时任务、自定义常用命令、运行配置、题库配置和自定义 Logo。完成后会跳转到部署页。
                 </p>
                 <label className="setup-field">
                   <span>输入 RESET 确认</span>

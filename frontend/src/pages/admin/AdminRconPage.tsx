@@ -11,6 +11,8 @@ import type {
   RconStatus,
 } from '../../types/admin';
 import { AdminSidebar } from './AdminSidebar';
+import { RconSchedulesPanel } from './RconSchedulesPanel';
+import { RconShortcutsPanel } from './RconShortcutsPanel';
 
 export function AdminRconPage() {
   const [admin, setAdmin] = useState<AdminIdentity | null>(null);
@@ -57,17 +59,20 @@ export function AdminRconPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    await runCommand(command, true);
+  }
 
-    if (!status?.connected || !command.trim()) {
+  async function runCommand(value: string, clearInput = false) {
+    if (commandDisabled || !value.trim()) {
       return;
     }
 
     setExecuting(true);
     setError(null);
     try {
-      const result = await executeRconCommand(command);
+      const result = await executeRconCommand(value);
       setHistory((current) => [result, ...current].slice(0, 20));
-      setCommand('');
+      if (clearInput) setCommand('');
       void refreshStatus();
     } catch (executeError) {
       setError(getMessage(executeError));
@@ -154,10 +159,7 @@ export function AdminRconPage() {
             ) : null}
           </article>
 
-          <form
-            className="content-panel rcon-command-panel"
-            onSubmit={handleSubmit}
-          >
+          <section className="content-panel rcon-command-panel">
             <header>
               <div>
                 <p className="eyebrow">COMMAND</p>
@@ -166,31 +168,38 @@ export function AdminRconPage() {
               <button
                 className="primary-button"
                 type="submit"
+                form="rcon-command-form"
                 disabled={commandDisabled || !command.trim()}
               >
                 {executing ? '执行中…' : '发送命令'}
               </button>
             </header>
 
-            <label className="content-field">
-              <span>命令内容</span>
-              <input
-                className="code-input"
-                maxLength={300}
-                value={command}
-                disabled={commandDisabled}
-                placeholder={
-                  status?.connected
-                    ? status.customCommandsEnabled
-                      ? '例如：list'
-                      : '系统配置开启后才能输入命令'
-                    : 'RCON 连接成功后才能输入命令'
-                }
-                onChange={(event) => setCommand(event.target.value)}
-              />
-              <small>不要输入前导斜杠；命令会原样发送到 Minecraft 服务端。</small>
-            </label>
-          </form>
+            <form id="rcon-command-form" onSubmit={handleSubmit}>
+              <label className="content-field">
+                <span>命令内容</span>
+                <input
+                  className="code-input"
+                  maxLength={300}
+                  value={command}
+                  disabled={commandDisabled}
+                  placeholder={
+                    status?.connected
+                      ? status.customCommandsEnabled
+                        ? '例如：list'
+                        : '系统配置开启后才能输入命令'
+                      : 'RCON 连接成功后才能输入命令'
+                  }
+                  onChange={(event) => setCommand(event.target.value)}
+                />
+                <small>请输入无前导斜杠的 Minecraft 命令。</small>
+              </label>
+            </form>
+            <RconShortcutsPanel
+              disabled={commandDisabled}
+              onExecute={(value) => void runCommand(value)}
+            />
+          </section>
         </section>
 
         <section className="content-panel rcon-result-panel">
@@ -224,6 +233,9 @@ export function AdminRconPage() {
             </div>
           )}
         </section>
+        <RconSchedulesPanel
+          canSchedule={Boolean(status?.enabled && status.customCommandsEnabled)}
+        />
       </main>
     </div>
   );

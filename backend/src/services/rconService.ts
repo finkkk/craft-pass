@@ -69,6 +69,19 @@ export class MinecraftRconExecutor implements RconExecutor {
 export async function executeRconCommand(
   command: string,
 ): Promise<RconCommandResult> {
+  const normalizedCommand = validateRconCommand(command);
+  const response = await withAuthenticatedRconClient((client) =>
+    client.execute(normalizedCommand),
+  );
+
+  return {
+    command: normalizedCommand,
+    response: normalizeRconResponse(response),
+    executedAt: new Date().toISOString(),
+  };
+}
+
+export function validateRconCommand(command: string) {
   const rconConfig = getEffectiveRconConfig();
 
   if (!rconConfig.enabled) {
@@ -94,15 +107,7 @@ export async function executeRconCommand(
     throw new RconCommandBlockedError(blockedCommand);
   }
 
-  const response = await withAuthenticatedRconClient((client) =>
-    client.execute(normalizedCommand),
-  );
-
-  return {
-    command: normalizedCommand,
-    response: normalizeRconResponse(response),
-    executedAt: new Date().toISOString(),
-  };
+  return normalizedCommand;
 }
 
 export async function getRconConnectionStatus(): Promise<RconConnectionStatus> {
@@ -211,7 +216,7 @@ function normalizeRconResponse(response: string | boolean) {
   return typeof response === 'string' ? response : String(response);
 }
 
-function getSafeRconErrorMessage(error: unknown) {
+export function getSafeRconErrorMessage(error: unknown) {
   if (error instanceof Error) {
     return error.message.slice(0, 2_000);
   }

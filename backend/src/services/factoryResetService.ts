@@ -8,6 +8,14 @@ import { deleteSiteLogo } from './siteLogoService.js';
 
 export async function factoryReset() {
   await prisma.$transaction([
+    prisma.rconSchedule.deleteMany(),
+    prisma.rconShortcut.deleteMany(),
+    prisma.rconShortcut.createMany({
+      data: [
+        { id: 'online-players', label: '在线玩家', command: 'list' },
+        { id: 'neoforge-tps', label: 'NeoForge TPS', command: 'neoforge tps' },
+      ],
+    }),
     prisma.rconAttempt.deleteMany(),
     prisma.adminLog.deleteMany(),
     prisma.adminSession.deleteMany(),
